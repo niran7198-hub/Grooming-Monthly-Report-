@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Grooming Monthly Report - Doughnut with Labels</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --primary: #4a4e69; 
+            --accent: #9a8c98; 
+            --success: #2d6a4f; 
+            --danger: #9b2226;
+            --background: #f4f4f9; 
+            --milk-purple-bg: #eceaf0; 
+            --border: #d1d5db;
+            --header-gradient: linear-gradient(90deg, #4a4e69 0%, #7209b7 100%);
+        }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body { font-family: 'Sarabun', sans-serif; background: var(--background); margin: 0; padding: 0; }
+
+        .no-print-controls { 
+            max-width: 800px; margin: 15px auto; display: flex; justify-content: space-between; 
+            align-items: center; background: white; padding: 15px 25px; border-radius: 15px; 
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); border: 1px solid var(--border);
+            gap: 10px;
+        }
+        .btn { padding: 10px 18px; border-radius: 10px; border: none; color: white; cursor: pointer; font-weight: 800; font-size: 14px; transition: 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-import { background: var(--accent); }
+        .btn-print { background: var(--primary); }
+        .btn-jpeg { background: #8338ec; }
+        .shift-select { padding: 10px; border-radius: 10px; border: 1px solid var(--border); font-family: 'Sarabun'; font-weight: 700; }
+
+        .page-portrait {
+            width: 210mm; height: 297mm; padding: 12mm 15mm; margin: 20px auto;
+            background: var(--milk-purple-bg); 
+            display: flex; flex-direction: column;
+            page-break-after: always; position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+
+        .header { 
+            background: var(--header-gradient); 
+            padding: 20px 25px; 
+            margin: -12mm -15mm 20px -15mm; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .header h1 { margin: 0; font-size: 1.5rem; font-weight: 800; color: white; }
+        .header p { margin: 5px 0 0; font-weight: 700; color: #e2e8f0; font-size: 0.9rem; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .card { background: white; padding: 15px; border-radius: 15px; border-bottom: 5px solid var(--primary); text-align: center; }
+        .card-label { font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 5px; }
+        .card-value { font-size: 28px; font-weight: 800; color: var(--primary); }
+
+        .section-title { color: var(--primary); font-weight: 800; border-left: 6px solid var(--accent); padding-left: 12px; margin-bottom: 12px; font-size: 1.1rem; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 12px; background: white; border-radius: 10px; overflow: hidden; margin-bottom: 15px; }
+        th { padding: 10px; text-align: left; color: white; background: #4a4e69; font-weight: 800; }
+        td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; font-weight: 600; }
+
+        .bar-bg { width: 100%; background: #e2e8f0; border-radius: 12px; height: 12px; overflow: hidden; position: relative; }
+        .bar-fill { height: 100%; transition: width 1s ease-in-out; border-radius: 12px; }
+
+        .chart-container { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 15px; 
+            border: 1px solid var(--border); 
+            flex-grow: 1; 
+            max-height: 400px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+        }
+
+        .rank-grid-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex-grow: 1; align-items: start; }
+        .rank-card { background: white; border-radius: 15px; padding: 15px; border: 1px solid var(--border); height: 100%; }
+        
+        .medal { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font-weight: 800; margin-right: 5px; color: white; font-size: 9px; }
+        .gold { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+        .silver { background: linear-gradient(135deg, #94a3b8, #cbd5e1); }
+        .bronze { background: linear-gradient(135deg, #b45309, #d97706); }
+
+        @media print {
+            body { background: white; }
+            .no-print-controls { display: none !important; }
+            .page-portrait { margin: 0 !important; border: none !important; width: 210mm; height: 297mm; background: var(--milk-purple-bg) !important; box-shadow: none !important; }
+            @page { size: A4 portrait; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print-controls">
+    <div style="display:flex; gap:10px; align-items:center;">
+        <input type="file" id="fileIn" style="display:none" onchange="handleExcel(event)">
+        <button class="btn btn-import" onclick="document.getElementById('fileIn').click()">📁 เลือกไฟล์ Excel</button>
+        <select id="shiftFilter" class="shift-select" onchange="filterAndRender()">
+            <option value="ทั้งหมด">กะงาน: ทั้งหมด</option>
+            <option value="กะกลางวัน">กะกลางวัน</option>
+            <option value="กะกลางคืน">กะกลางคืน</option>
+        </select>
+    </div>
+    <div style="display:flex; gap:10px;">
+        <button class="btn btn-jpeg" onclick="exportToJPG()">📥 บันทึก JPEG</button>
+        <button class="btn btn-print" onclick="window.print()">📥 บันทึก PDF</button>
+    </div>
+</div>
+
+<div class="page-portrait" id="reportPage1">
+    <div class="header">
+        <div>
+            <h1 id="mainTitle">📊 รายงานผล GROOMING</h1>
+            <p>ส่วนที่ 1: วิเคราะห์ข้อมูลสถิติและร้อยละความถูกต้อง</p>
+        </div>
+        <div style="text-align:right;">
+            <div id="printDate" style="font-size:0.95rem; color:#fff; opacity: 0.9; font-weight: 800;"></div>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="card"><div class="card-label">จำนวนตรวจทั้งหมด</div><div class="card-value" id="statTotal">0</div></div>
+        <div class="card"><div class="card-label" style="color:var(--success)">ผ่านเกณฑ์สะสม</div><div class="card-value" id="statPass" style="color:var(--success)">0%</div></div>
+        <div class="card"><div class="card-label" style="color:var(--danger)">ไม่ผ่านสะสม</div><div class="card-value" id="statFail" style="color:var(--danger)">0%</div></div>
+        <div class="card"><div class="card-label">คะแนนเฉลี่ยรวม</div><div class="card-value" id="statAvg">0.0</div></div>
+    </div>
+
+    <div>
+        <h3 class="section-title">📉 รายละเอียดร้อยละความถูกต้อง</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:35%">หัวข้อการตรวจ</th>
+                    <th style="text-align:center;">ผ่าน</th>
+                    <th style="text-align:center;">ไม่ผ่าน</th>
+                    <th style="width:35%">ความถูกต้อง (%)</th>
+                </tr>
+            </thead>
+            <tbody id="criteriaBody"></tbody>
+        </table>
+    </div>
+
+    <h3 class="section-title">🍩 กราฟสัดส่วนความถูกต้องรายหัวข้อ</h3>
+    <div class="chart-container">
+        <canvas id="groomingChart"></canvas>
+    </div>
+</div>
+
+<div class="page-portrait" id="reportPage2">
+    <div class="header" style="background: linear-gradient(90deg, #4a4e69 0%, #2d6a4f 100%);">
+        <div>
+            <h1 id="rankTitle">🏆 อันดับผลการปฏิบัติงาน</h1>
+            <p>ส่วนที่ 2: รายชื่อพนักงาน (Top 20)</p>
+        </div>
+        <div style="text-align:right;">
+            <div id="printDate2" style="font-size:0.95rem; color:#fff; opacity: 0.9; font-weight: 800;"></div>
+        </div>
+    </div>
+
+    <div class="rank-grid-container">
+        <div class="rank-card">
+            <h3 style="color:#166534; margin:0 0 10px 0; border-bottom: 3px solid #bbf7d0; padding-bottom:8px; font-size:0.95rem;">🌟 เรียบร้อยสูงสุด (Top 20)</h3>
+            <table style="font-size: 11px;"><tbody id="topPassBody"></tbody></table>
+        </div>
+        <div class="rank-card">
+            <h3 style="color:#991b1b; margin:0 0 10px 0; border-bottom: 3px solid #fecdd3; padding-bottom:8px; font-size:0.95rem;">⚠️ ควรพัฒนา (Top 20)</h3>
+            <table style="font-size: 11px;"><tbody id="topFailBody"></tbody></table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allData = [];
+    let myChart = null;
+    const criteriaList = ["ทรงผม", "หนวด/เครา", "เล็บ", "เสื้อผ้า", "กางเกง", "รองเท้า", "กลิ่นตัว/ความสะอาด"];
+    const thaiMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+    const criteriaColors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#45B39D'];
+
+    // ลงทะเบียน Plugin สำหรับแสดงผลตัวเลข
+    Chart.register(ChartDataLabels);
+
+    function handleExcel(e) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            const data = new Uint8Array(evt.target.result);
+            const workbook = XLSX.read(data, {type: 'array', cellDates: true});
+            allData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+            updateHeaderInfo(allData);
+            filterAndRender();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function updateHeaderInfo(data) {
+        if (!data.length) return;
+        const firstDate = data[0]['วันที่'];
+        let d = new Date(firstDate);
+        if (!isNaN(d.getTime())) {
+            const m = thaiMonths[d.getMonth()];
+            const y = d.getFullYear() + (d.getFullYear() < 2500 ? 543 : 0);
+            document.getElementById('mainTitle').innerText = `📊 รายงานผล GROOMING ประจำเดือน ${m} ${y}`;
+            document.getElementById('rankTitle').innerText = `🏆 อันดับปฏิบัติงาน ประจำเดือน ${m}`;
+        }
+        const nowStr = "พิมพ์เมื่อ: " + new Date().toLocaleDateString('th-TH');
+        document.getElementById('printDate').innerText = nowStr;
+        document.getElementById('printDate2').innerText = nowStr;
+    }
+
+    function filterAndRender() {
+        const shift = document.getElementById('shiftFilter').value;
+        const filtered = shift === "ทั้งหมด" ? allData : allData.filter(d => (d['กะงาน'] || d['กะ']) === shift);
+        updateStats(filtered);
+        const stats = updateTable(filtered);
+        updateChart(stats);
+        updateRank(filtered);
+    }
+
+    function updateStats(data) {
+        const total = data.length;
+        const passCount = data.filter(r => r['สถานะ'] === 'ผ่าน').length;
+        const passPerc = total > 0 ? Math.round((passCount / total) * 100) : 0;
+        const avgScore = total > 0 ? (data.reduce((s, r) => s + (parseFloat(r['คะแนน']) || 0), 0) / total).toFixed(1) : "0.0";
+        document.getElementById('statTotal').innerText = total;
+        document.getElementById('statPass').innerText = passPerc + "%";
+        document.getElementById('statFail').innerText = (total > 0 ? 100 - passPerc : 0) + "%";
+        document.getElementById('statAvg').innerText = avgScore;
+    }
+
+    function updateTable(data) {
+        const total = data.length;
+        let stats = criteriaList.map(name => {
+            let p = 0, f = 0;
+            data.forEach(row => {
+                if (String(row['หัวข้อที่ผ่าน']||"").includes(name)) p++;
+                if (String(row['หัวข้อที่ไม่ผ่าน']||"").includes(name)) f++;
+            });
+            return { name, p, f, perc: total > 0 ? Math.round((p/total)*100) : 0 };
+        });
+
+        // เรียงลำดับจากมากไปน้อย
+        stats.sort((a, b) => b.perc - a.perc);
+
+        document.getElementById('criteriaBody').innerHTML = stats.map(item => `
+            <tr>
+                <td style="font-weight:700;">${item.name}</td>
+                <td style="text-align:center; color:var(--success); font-weight:800;">${item.p}</td>
+                <td style="text-align:center; color:var(--danger); font-weight:800;">${item.f}</td>
+                <td>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="min-width:40px; font-weight:800; font-size:12px;">${item.perc}%</span>
+                        <div class="bar-bg"><div class="bar-fill" style="width:${item.perc}%; background:${item.perc<80?'var(--danger)':'var(--success)'}"></div></div>
+                    </div>
+                </td>
+            </tr>`).join('');
+        return stats;
+    }
+
+    function updateChart(stats) {
+        const ctx = document.getElementById('groomingChart').getContext('2d');
+        if (myChart) myChart.destroy();
+
+        myChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: stats.map(s => s.name),
+                datasets: [{
+                    data: stats.map(s => s.perc),
+                    backgroundColor: criteriaColors,
+                    borderWidth: 2,
+                    hoverOffset: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { font: { family: 'Sarabun', size: 11, weight: 'bold' }, padding: 15 }
+                    },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'bold', size: 12, family: 'Sarabun' },
+                        formatter: (value) => value > 0 ? value + '%' : '',
+                        anchor: 'center',
+                        align: 'center'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => ` ${context.label}: ${context.parsed}%`
+                        }
+                    }
+                },
+                cutout: '55%'
+            }
+        });
+    }
+
+    function updateRank(data) {
+        const users = {};
+        data.forEach(r => {
+            const n = r['ชื่อ'] || r['ชื่อ-นามสกุล'];
+            if(!n) return;
+            if(!users[n]) users[n] = {p:0, f:0};
+            r['status'] = r['สถานะ'];
+            r['status'] === 'ผ่าน' ? users[n].p++ : users[n].f++;
+        });
+        const sorted = Object.entries(users).map(([name, s]) => ({name, ...s}));
+        const topP = [...sorted].sort((a,b) => b.p - a.p).slice(0, 20);
+        const topF = [...sorted].sort((a,b) => b.f - a.f).slice(0, 20);
+
+        const rows = (list, field) => list.map((u, i) => `
+            <tr>
+                <td style="width:25px;">${i<3?`<span class="medal ${i==0?'gold':i==1?'silver':'bronze'}">${i+1}</span>`:i+1}</td>
+                <td style="font-size:10px;">${u.name}</td>
+                <td style="text-align:right; font-weight:800; color:${field==='p'?'var(--success)':'var(--danger)'}">${u[field]}</td>
+            </tr>`).join('');
+        document.getElementById('topPassBody').innerHTML = rows(topP, 'p');
+        document.getElementById('topFailBody').innerHTML = rows(topF, 'f');
+    }
+
+    async function exportToJPG() {
+        const pages = ['reportPage1', 'reportPage2'];
+        for (let i = 0; i < pages.length; i++) {
+            const element = document.getElementById(pages[i]);
+            const canvas = await html2canvas(element, { scale: 2, useCORS: true });
+            const link = document.createElement('a');
+            link.download = `Grooming_Report_P${i+1}.jpg`;
+            link.href = canvas.toDataURL('image/jpeg', 0.9);
+            link.click();
+        }
+    }
+</script>
+</body>
+</html>
